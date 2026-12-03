@@ -269,7 +269,62 @@ def op_semi(request: dict) -> dict:
     }
 
 
-OPS: dict = {"preprocess": op_preprocess, "semi": op_semi}
+# --------------------------------------------------------------------------- block 3
+
+UNSUPERVISED_CODE = """from sklearn.datasets import load_digits
+from sklearn.cluster import KMeans
+from sklearn.metrics import accuracy_score, confusion_matrix
+from scipy.stats import mode
+import numpy as np
+
+digits = load_digits()
+kmeans = KMeans(n_clusters={k}, random_state=0, n_init="auto")
+clusters = kmeans.fit_predict(digits.data)
+centers = kmeans.cluster_centers_.reshape({k}, 8, 8)
+
+labels = np.zeros_like(clusters)
+for i in range({k}):
+    mask = (clusters == i)
+    labels[mask] = mode(digits.target[mask])[0]
+
+accuracy_score(digits.target, labels)
+confusion_matrix(digits.target, labels)"""
+
+
+@lru_cache(maxsize=1)
+def _digits():
+    return load_digits(return_X_y=True)
+
+
+@lru_cache(maxsize=24)
+def _unsupervised(k: int) -> dict:
+    from scipy.stats import mode
+    from sklearn.metrics import accuracy_score, confusion_matrix
+
+    data, target = _digits()
+    kmeans = KMeans(n_clusters=k, random_state=0, n_init="auto")
+    clusters = kmeans.fit_predict(data)
+    labels = np.zeros_like(clusters)
+    cluster_digit = []
+    for i in range(k):
+        mask = clusters == i
+        digit = int(mode(target[mask])[0])
+        labels[mask] = digit
+        cluster_digit.append(digit)
+    return {
+        "centers": [_floats(c, 2) for c in kmeans.cluster_centers_],
+        "cluster_digit": cluster_digit,
+        "accuracy": float(accuracy_score(target, labels)),
+        "confusion": confusion_matrix(target, labels, labels=list(range(10))).tolist(),
+    }
+
+
+def op_unsupervised(request: dict) -> dict:
+    k = _int_param(request, "k", 10, 30)
+    return {"k": k, **_unsupervised(k), "code": UNSUPERVISED_CODE.replace("{k}", str(k))}
+
+
+OPS: dict = {"preprocess": op_preprocess, "semi": op_semi, "unsupervised": op_unsupervised}
 
 
 def run(request_json: str) -> str:

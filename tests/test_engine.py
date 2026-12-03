@@ -113,3 +113,38 @@ def test_semi_rejects_bad_params():
     assert call(op="semi", stage="foo", pct=20)["code"] == "bad_param"
     assert call(op="semi", stage="partial", pct=4)["code"] == "bad_param"
     assert call(op="semi", stage="partial", pct=101)["code"] == "bad_param"
+
+
+# ---- block 3: digits without labels
+
+def test_unsupervised_k10_matches_notebook():
+    out = call(op="unsupervised", k=10)
+    assert out["ok"] is True
+    assert out["accuracy"] == approx(0.7440, abs=0.0005)
+    assert len(out["centers"]) == 10
+    assert all(len(c) == 64 for c in out["centers"])
+    assert len(out["cluster_digit"]) == 10
+
+
+def test_unsupervised_confusion_total():
+    out = call(op="unsupervised", k=10)
+    assert len(out["confusion"]) == 10
+    assert all(len(row) == 10 for row in out["confusion"])
+    assert sum(map(sum, out["confusion"])) == 1797
+
+
+def test_unsupervised_main_confusion_is_one_and_eight():
+    conf = call(op="unsupervised", k=10)["confusion"]
+    # rows = true digit, columns = assigned digit: many true 1s end up as 8
+    assert conf[1][8] + conf[8][1] > 50
+
+
+def test_unsupervised_more_clusters_help():
+    assert call(op="unsupervised", k=30)["accuracy"] > call(op="unsupervised", k=10)["accuracy"]
+
+
+def test_unsupervised_rejects_bad_k():
+    for k in (9, 31):
+        out = call(op="unsupervised", k=k)
+        assert out["ok"] is False
+        assert out["code"] == "bad_param"
