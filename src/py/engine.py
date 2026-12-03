@@ -125,7 +125,151 @@ def op_preprocess(request: dict) -> dict:
     }
 
 
-OPS: dict = {"preprocess": op_preprocess}
+# --------------------------------------------------------------------------- block 2
+
+STAGES = ("random", "representatives", "full", "partial")
+N_LABELED = 50
+
+SEMI_CODE_SETUP = """from sklearn.datasets import load_digits
+from sklearn.model_selection import train_test_split
+from sklearn.cluster import KMeans
+from sklearn.linear_model import LogisticRegression
+from sklearn.multiclass import OneVsRestClassifier
+import numpy as np
+
+X_digits, y_digits = load_digits(return_X_y=True)
+X_train, X_test, y_train, y_test = train_test_split(X_digits, y_digits, random_state=42)
+"""
+
+SEMI_CODE_CLUSTER = """
+k = 50
+kmeans = KMeans(n_clusters=k, random_state=42, n_init="auto")
+X_digits_dist = kmeans.fit_transform(X_train)
+representative_digit_idx = np.argmin(X_digits_dist, axis=0)
+X_representative_digits = X_train[representative_digit_idx]
+# A human labels these 50 images; the lab takes the true labels.
+y_representative_digits = y_train[representative_digit_idx]
+"""
+
+SEMI_CODE = {
+    "random": SEMI_CODE_SETUP + """
+n_labeled = 50
+log_reg = OneVsRestClassifier(
+    LogisticRegression(solver="lbfgs", random_state=42))
+log_reg.fit(X_train[:n_labeled], y_train[:n_labeled])
+log_reg.score(X_test, y_test)""",
+    "representatives": SEMI_CODE_SETUP + SEMI_CODE_CLUSTER + """
+log_reg = OneVsRestClassifier(
+    LogisticRegression(solver="lbfgs", max_iter=5000, random_state=42))
+log_reg.fit(X_representative_digits, y_representative_digits)
+log_reg.score(X_test, y_test)""",
+    "full": SEMI_CODE_SETUP + SEMI_CODE_CLUSTER + """
+y_train_propagated = np.empty(len(X_train), dtype=np.int32)
+for i in range(k):
+    y_train_propagated[kmeans.labels_ == i] = y_representative_digits[i]
+
+log_reg = OneVsRestClassifier(
+    LogisticRegression(solver="lbfgs", max_iter=5000, random_state=42))
+log_reg.fit(X_train, y_train_propagated)
+log_reg.score(X_test, y_test)""",
+    "partial": SEMI_CODE_SETUP + SEMI_CODE_CLUSTER + """
+y_train_propagated = np.empty(len(X_train), dtype=np.int32)
+for i in range(k):
+    y_train_propagated[kmeans.labels_ == i] = y_representative_digits[i]
+
+percentile_closest = {pct}
+X_cluster_dist = X_digits_dist[np.arange(len(X_train)), kmeans.labels_]
+for i in range(k):
+    in_cluster = (kmeans.labels_ == i)
+    cluster_dist = X_cluster_dist[in_cluster]
+    cutoff_distance = np.percentile(cluster_dist, percentile_closest)
+    above_cutoff = (X_cluster_dist > cutoff_distance)
+    X_cluster_dist[in_cluster & above_cutoff] = -1
+
+partially_propagated = (X_cluster_dist != -1)
+X_train_partially_propagated = X_train[partially_propagated]
+y_train_partially_propagated = y_train_propagated[partially_propagated]
+
+log_reg = OneVsRestClassifier(
+    LogisticRegression(solver="lbfgs", max_iter=5000, random_state=42))
+log_reg.fit(X_train_partially_propagated, y_train_partially_propagated)
+log_reg.score(X_test, y_test)
+np.mean(y_train_partially_propagated == y_train[partially_propagated])""",
+}
+
+
+@lru_cache(maxsize=1)
+def _semi_kmeans():
+    """KMeans(50) on the training set and its distance matrix (notebook cell 121)."""
+    X_train, _, _, _ = load_split()
+    kmeans = KMeans(n_clusters=N_LABELED, random_state=42, n_init="auto")
+    X_digits_dist = kmeans.fit_transform(X_train)
+    return kmeans, X_digits_dist
+
+
+def representative_idx() -> np.ndarray:
+    """Index of the training image closest to each of the 50 centres."""
+    _, X_digits_dist = _semi_kmeans()
+    return np.argmin(X_digits_dist, axis=0)
+
+
+@lru_cache(maxsize=32)
+def _semi_stage(stage: str, pct: int) -> tuple:
+    """(accuracy, n_labeled, propagated_label_accuracy) for one stage; cached per engine life."""
+    X_train, X_test, y_train, y_test = load_split()
+    if stage == "random":
+        # Cell 118 runs without max_iter=5000; kept verbatim so the number matches.
+        model = _log_reg(max_iter=None).fit(X_train[:N_LABELED], y_train[:N_LABELED])
+        return float(model.score(X_test, y_test)), N_LABELED, None
+
+    kmeans, X_digits_dist = _semi_kmeans()
+    idx = representative_idx()
+    y_rep = y_train[idx]
+    if stage == "representatives":
+        model = _log_reg().fit(X_train[idx], y_rep)
+        return float(model.score(X_test, y_test)), N_LABELED, None
+
+    y_propagated = np.empty(len(X_train), dtype=np.int32)
+    for i in range(N_LABELED):
+        y_propagated[kmeans.labels_ == i] = y_rep[i]
+    if stage == "full":
+        model = _log_reg().fit(X_train, y_propagated)
+        accuracy = float(np.mean(y_propagated == y_train))
+        return float(model.score(X_test, y_test)), len(X_train), accuracy
+
+    X_cluster_dist = X_digits_dist[np.arange(len(X_train)), kmeans.labels_].copy()
+    for i in range(N_LABELED):
+        in_cluster = kmeans.labels_ == i
+        cutoff_distance = np.percentile(X_cluster_dist[in_cluster], pct)
+        X_cluster_dist[in_cluster & (X_cluster_dist > cutoff_distance)] = -1
+    keep = X_cluster_dist != -1
+    model = _log_reg().fit(X_train[keep], y_propagated[keep])
+    accuracy = float(np.mean(y_propagated[keep] == y_train[keep]))
+    return float(model.score(X_test, y_test)), int(keep.sum()), accuracy
+
+
+def op_semi(request: dict) -> dict:
+    stage = request.get("stage")
+    if stage not in STAGES:
+        raise EngineError("bad_param", f"stage muss eine von {', '.join(STAGES)} sein (erhalten: {stage!r}).")
+    pct = _int_param(request, "pct", 5, 100) if stage == "partial" else 20
+    accuracy, n_labeled, propagated = _semi_stage(stage, pct)
+    X_train, _, y_train, _ = load_split()
+    idx = representative_idx()
+    return {
+        "stage": stage,
+        "pct": pct,
+        "accuracy": accuracy,
+        "n_labeled": n_labeled,
+        "n_human_labels": N_LABELED,
+        "propagated_label_accuracy": propagated,
+        "representatives": [_floats(img, 1) for img in X_train[idx]],
+        "representative_labels": [int(v) for v in y_train[idx]],
+        "code": SEMI_CODE[stage].replace("{pct}", str(pct)),
+    }
+
+
+OPS: dict = {"preprocess": op_preprocess, "semi": op_semi}
 
 
 def run(request_json: str) -> str:

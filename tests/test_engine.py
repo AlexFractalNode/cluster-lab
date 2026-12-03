@@ -47,3 +47,69 @@ def test_preprocess_rejects_bad_k():
         out = call(op="preprocess", k=k)
         assert out["ok"] is False
         assert out["code"] == "bad_param"
+
+
+# ---- block 2: semi-supervised learning
+
+def test_semi_random():
+    out = call(op="semi", stage="random", pct=20)
+    assert out["ok"] is True
+    assert out["accuracy"] == approx(0.8333, abs=0.0005)
+    assert out["n_labeled"] == 50
+    assert out["n_human_labels"] == 50
+    assert out["propagated_label_accuracy"] is None
+
+
+def test_semi_representatives():
+    out = call(op="semi", stage="representatives", pct=20)
+    assert out["accuracy"] == approx(0.9133, abs=0.0005)
+    assert out["n_labeled"] == 50
+    assert len(out["representatives"]) == 50
+    assert all(len(img) == 64 for img in out["representatives"])
+
+
+def test_semi_full():
+    _, _, y_train, _ = engine.load_split()
+    out = call(op="semi", stage="full", pct=20)
+    assert out["accuracy"] == approx(0.9289, abs=0.0005)
+    assert out["n_labeled"] == len(y_train)
+
+
+def test_semi_partial_20():
+    out = call(op="semi", stage="partial", pct=20)
+    assert out["accuracy"] == approx(0.9156, abs=0.0005)
+    assert out["propagated_label_accuracy"] == approx(0.9863, abs=0.0005)
+
+
+def test_semi_partial_100_equals_full():
+    full = call(op="semi", stage="full", pct=20)
+    partial = call(op="semi", stage="partial", pct=100)
+    assert partial["accuracy"] == full["accuracy"]
+    assert partial["n_labeled"] == full["n_labeled"]
+
+
+def test_semi_partial_5_keeps_every_cluster():
+    out = call(op="semi", stage="partial", pct=5)
+    assert out["ok"] is True
+    assert out["n_labeled"] >= 50
+
+
+def test_semi_rep_labels_are_true_labels():
+    _, _, y_train, _ = engine.load_split()
+    idx = engine.representative_idx()
+    out = call(op="semi", stage="representatives", pct=20)
+    assert out["representative_labels"] == [int(v) for v in y_train[idx]]
+
+
+def test_semi_rep_labels_match_notebook_cell_124():
+    notebook = [9, 2, 6, 0, 1, 7, 9, 4, 5, 1, 9, 6, 1, 0, 1, 2, 7, 1, 7, 2,
+                1, 5, 9, 8, 8, 3, 5, 3, 2, 4, 8, 0, 7, 6, 2, 8, 3, 9, 0, 3,
+                1, 7, 2, 3, 4, 7, 1, 2, 8, 4]
+    out = call(op="semi", stage="representatives", pct=20)
+    assert out["representative_labels"] == notebook
+
+
+def test_semi_rejects_bad_params():
+    assert call(op="semi", stage="foo", pct=20)["code"] == "bad_param"
+    assert call(op="semi", stage="partial", pct=4)["code"] == "bad_param"
+    assert call(op="semi", stage="partial", pct=101)["code"] == "bad_param"
