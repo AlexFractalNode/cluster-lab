@@ -28,10 +28,10 @@ Die Lab-Spalte kommt aus `src/py/engine.py` (genau der Code, der im Browser läu
   9 → 3 (144 Bilder), 1 → 8 (99 Bilder), 8 → 3 (48 Bilder).
   Keinem Cluster zugeordnete Ziffern: [9].
   **Notebook-Text (Zellen 147/153): Hauptverwechslung 1 ↔ 8.** Der Text stammt aus der Vorlage
-  (VanderPlas). Mit scikit-learn 1.7.0 – bei exakt derselben Genauigkeit wie im Notebook (0,7440),
-  also sehr wahrscheinlich derselben Clusterung – ist die größte Verwechslung 9 → 3, weil kein
-  Cluster die Ziffer 9 bekommt; 1 → 8 ist die zweitgrößte. Die Heatmap des Notebooks ist nur als
-  Bild gespeichert und wurde hier nicht maschinell verglichen.
+  (VanderPlas). Die gespeicherte Heatmap des Notebooks (Zelle 152, nur als Bild, transponiert:
+  Zeile = vorhergesagt) zeigt dieselbe Matrix wie das Lab (am 03.12. von Hand verglichen):
+  Die größte Verwechslung ist 9 → 3 (144), weil kein Cluster die Ziffer 9 bekommt;
+  1 → 8 (99) ist die zweitgrößte.
 - Labels der 50 Repräsentanten (`y_train[idx]`) gleich den von Hand getippten Labels aus
   Zelle 124: **ja**.
 - Zuordnung Cluster → Ziffer in Block 3: [2, 5, 1, 6, 7, 3, 4, 5, 0, 8].
