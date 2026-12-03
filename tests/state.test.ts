@@ -93,3 +93,25 @@ describe('engine client', () => {
     expect(await third).toMatchObject({ ok: true, stage: 'full' })
   })
 })
+
+describe('help', () => {
+  it('explains every view and labels every stage', async () => {
+    const { helpTexts, stageLabels, viewLabels } = await import('../src/help')
+    const { STAGES, VIEWS } = await import('../src/urlState')
+    expect(Object.keys(helpTexts).sort()).toEqual([...VIEWS].sort())
+    expect(Object.keys(viewLabels).sort()).toEqual([...VIEWS].sort())
+    expect(Object.keys(stageLabels).sort()).toEqual([...STAGES].sort())
+    for (const view of VIEWS) {
+      expect(helpTexts[view].intro.length).toBeGreaterThan(40)
+      expect(helpTexts[view].items.length).toBeGreaterThan(2)
+    }
+  })
+})
+
+describe('format', () => {
+  it('formats German percentages', async () => {
+    const { pct } = await import('../src/format')
+    expect(pct(0.8333333)).toBe('83,3 %')
+    expect(pct(null)).toBe('–')
+  })
+})
