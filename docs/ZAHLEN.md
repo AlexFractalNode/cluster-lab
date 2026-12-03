@@ -56,12 +56,31 @@ Testbild auf der Kippe, ändert sich eine Genauigkeit um 1/450 = 0,22 Prozentpun
 |---|---|---|---|
 | Pipeline k = 77 (Notebook 0,9867) | 0,9867 | 0,9844 | scipy 1.18.1 mit mehreren Threads: wechselnd 0,9844 / 0,9867 |
 | Teilübertragung 20 % (Notebook 0,9156) | 0,9156 | 0,9156 | GitHub-Linux-Runner, scipy unfixiert: 0,9111 |
-| Gittersuche bestes k (Notebook 77) | nicht live (vorberechnet) | **69** – Gleichstand von k = 69, 75, 77, 79, 80, 81 bei 0,96659 | scipy 1.18.1: 77 (0,96733), Test 0,9867 |
+| Gittersuche bestes k (Notebook 77) | **69** – Gleichstand k = 69, 77, 79, 80, 81 (unten) | **69** – Gleichstand k = 69, 75, 77, 79, 80, 81 bei 0,96659 | scipy 1.18.1: 77 (0,96733), Test 0,9867 |
 
 Folgen:
 - `public/data/gridsearch.json` ist mit scipy 1.18.1 (ein Thread) erzeugt und zeigt bestes k = 77 wie das
-  Notebook. Mit der Pyodide-scipy entstünde ein Gleichstand, bei dem `GridSearchCV` das kleinste k (69) nimmt.
+  Notebook. In Pyodide selbst und mit scipy 1.14.1 entsteht ein Gleichstand, bei dem `GridSearchCV` das
+  kleinste k (69) nimmt. Das Lab beschriftet die Kurve mit ihrer Herkunft und nennt den Gleichstand.
   Aussage für die Folie: Die Kurve ist ab etwa k = 60 flach; „das beste k“ ist kein robuster Einzelwert.
 - Tests mit exakten Notebook-Zahlen laufen nur auf den Referenzplattformen (Windows, Pyodide); sonst
   werden sie mit Begründung übersprungen, und ein Strukturtest prüft dieselbe Aussage.
 - Tests und Skripte rechnen mit `OMP_NUM_THREADS=1` wie Pyodide.
+
+## Gittersuche in Pyodide (Referenzplattform)
+
+`node scripts/gridsearch-pyodide.mjs` führt Zelle 110 in Pyodide unter Node aus – dieselbe Laufzeit wie
+im Browser (scikit-learn 1.7.0, numpy 2.2.5, scipy 1.14.1),
+Ergebnis in `docs/gridsearch-pyodide.json` (2026-12-03).
+
+| | Notebook | Pyodide | ausgelieferte Kurve (`gridsearch.json`, scipy 1.18.1) |
+|---|---|---|---|
+| bestes k | 77 | **69** | 77 |
+| gleichauf an der Spitze (mittlere CV-Genauigkeit) | – | 69, 77, 79, 80, 81 (0.96659) | 77 (0.96733) |
+| CV-Genauigkeit bei k = 77 | – | 0.96659 | 0.96733 |
+| Testgenauigkeit des besten Modells | 0.9867 | 0.9844 | 0.9867 |
+
+Die Testgenauigkeit in der Pyodide-Spalte gehört zu k = 69; mit k = 77 liefert Pyodide 0,9867 wie das
+Notebook (im Lab live nachprüfbar). Größte Abweichung der beiden Kurven: 0.0022.
+Das Lab zeigt die ausgelieferte Kurve und beschriftet sie mit ihrer Herkunft und dem Hinweis, dass viele k fast
+gleichauf liegen.

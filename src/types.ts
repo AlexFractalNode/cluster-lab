@@ -62,5 +62,8 @@ export interface GridSearch {
   best_k: number
   test_accuracy_best: number
   sklearn_version: string
+  scipy_version?: string
   generated: string
+  /** Same grid search run in Pyodide (the browser runtime), see docs/ZAHLEN.md */
+  pyodide_check?: { scipy_version: string, best_k: number, tied_best_k: number[], best_mean_cv_accuracy: number, test_accuracy_best: number, generated: string }
 }

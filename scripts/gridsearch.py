@@ -5,7 +5,9 @@ below is the notebook's code; only the JSON export is added.
 
 The shipped JSON was made with scipy 1.18.1 (one thread): best k = 77 as in the notebook.
 With scipy 1.14.1 (the Pyodide version) six k values tie at the top (69, 75, 77, 79-81) and
-GridSearchCV takes the smallest, 69 - the curve is flat there; see docs/ZAHLEN.md.
+GridSearchCV takes the smallest, 69 - the curve is flat there. Pyodide itself (scripts/
+gridsearch-pyodide.mjs) also gives 69 (tie 69, 77, 79, 80, 81); see docs/ZAHLEN.md. Re-running this
+script drops the "pyodide_check" field, add it again from docs/gridsearch-pyodide.json.
 
     uv run --native-tls --python 3.13 --with scikit-learn==1.7.0 --with numpy==2.2.5 \
         --with scipy==1.18.1 python scripts/gridsearch.py
@@ -20,6 +22,7 @@ from pathlib import Path
 os.environ["OMP_NUM_THREADS"] = "1"
 
 import numpy as np
+import scipy
 import sklearn
 from sklearn.cluster import KMeans
 from sklearn.datasets import load_digits
@@ -50,6 +53,7 @@ result = {
     "best_k": int(grid_clf.best_params_["kmeans__n_clusters"]),
     "test_accuracy_best": round(float(grid_clf.score(X_test, y_test)), 6),
     "sklearn_version": sklearn.__version__,
+    "scipy_version": scipy.__version__,
     "generated": datetime.date.today().isoformat(),
 }
 assert result["best_k"] == result["k"][int(np.argmax(result["mean_cv_accuracy"]))]

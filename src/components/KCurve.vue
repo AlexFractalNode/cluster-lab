@@ -70,7 +70,7 @@ function onClick(event: MouseEvent) {
   >
     <figcaption class="chart__head">
       <h2>Genauigkeit über k <small>(3-fache Kreuzvalidierung)</small></h2>
-      <span class="badge">vorberechnet mit Notebook-Code</span>
+      <span class="badge" :title="data ? `GridSearchCV aus Notebook-Zelle 110, erzeugt am ${data.generated}` : undefined">vorberechnet mit Notebook-Code</span>
     </figcaption>
     <p v-if="error" class="banner banner--error" role="alert">{{ error }}</p>
     <div v-else-if="!geom" class="skeleton skeleton--small" aria-hidden="true" />
@@ -97,6 +97,12 @@ function onClick(event: MouseEvent) {
         Gewählt k = {{ selected }}<template v-if="geom.sel">: {{ pct(geom.sel.v) }}</template>
         · bestes k = {{ geom.best.k }}: {{ pct(geom.best.v) }}, auf dem Testset {{ pct(data!.test_accuracy_best) }}.
         Klick in die Kurve wählt k.
+      </p>
+      <p class="chart__tip" data-testid="kcurve-provenance">
+        Vorberechnet mit scikit-learn {{ data!.sklearn_version }}<template v-if="data!.scipy_version"> / scipy {{ data!.scipy_version }}</template>;
+        viele k liegen fast gleichauf.<template v-if="data!.pyodide_check">
+          Im Browser (scipy {{ data!.pyodide_check.scipy_version }}) liegen k = {{ data!.pyodide_check.tied_best_k.join(', ') }} exakt gleichauf;
+          GridSearchCV nimmt dann das kleinste, k = {{ data!.pyodide_check.best_k }}.</template>
       </p>
     </div>
   </figure>

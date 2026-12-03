@@ -141,15 +141,40 @@ Testbild auf der Kippe, ändert sich eine Genauigkeit um 1/450 = 0,22 Prozentpun
 |---|---|---|---|
 | Pipeline k = 77 (Notebook 0,9867) | 0,9867 | 0,9844 | scipy 1.18.1 mit mehreren Threads: wechselnd 0,9844 / 0,9867 |
 | Teilübertragung 20 % (Notebook 0,9156) | 0,9156 | 0,9156 | GitHub-Linux-Runner, scipy unfixiert: 0,9111 |
-| Gittersuche bestes k (Notebook 77) | nicht live (vorberechnet) | **69** – Gleichstand von k = 69, 75, 77, 79, 80, 81 bei 0,96659 | scipy 1.18.1: 77 (0,96733), Test 0,9867 |
+| Gittersuche bestes k (Notebook 77) | **69** – Gleichstand k = 69, 77, 79, 80, 81 (unten) | **69** – Gleichstand k = 69, 75, 77, 79, 80, 81 bei 0,96659 | scipy 1.18.1: 77 (0,96733), Test 0,9867 |
 
 Folgen:
 - `public/data/gridsearch.json` ist mit scipy 1.18.1 (ein Thread) erzeugt und zeigt bestes k = 77 wie das
-  Notebook. Mit der Pyodide-scipy entstünde ein Gleichstand, bei dem `GridSearchCV` das kleinste k (69) nimmt.
+  Notebook. In Pyodide selbst und mit scipy 1.14.1 entsteht ein Gleichstand, bei dem `GridSearchCV` das
+  kleinste k (69) nimmt. Das Lab beschriftet die Kurve mit ihrer Herkunft und nennt den Gleichstand.
   Aussage für die Folie: Die Kurve ist ab etwa k = 60 flach; „das beste k“ ist kein robuster Einzelwert.
 - Tests mit exakten Notebook-Zahlen laufen nur auf den Referenzplattformen (Windows, Pyodide); sonst
   werden sie mit Begründung übersprungen, und ein Strukturtest prüft dieselbe Aussage.
 - Tests und Skripte rechnen mit `OMP_NUM_THREADS=1` wie Pyodide.
+"""
+    pyo_path = ROOT / "docs" / "gridsearch-pyodide.json"
+    if pyo_path.exists():
+        pyo = json.loads(pyo_path.read_text(encoding="utf-8"))
+        grid = json.loads((ROOT / "public" / "data" / "gridsearch.json").read_text(encoding="utf-8"))
+        cv = dict(zip(pyo["k"], pyo["mean_cv_accuracy"]))
+        text += f"""
+## Gittersuche in Pyodide (Referenzplattform)
+
+`node scripts/gridsearch-pyodide.mjs` führt Zelle 110 in Pyodide unter Node aus – dieselbe Laufzeit wie
+im Browser (scikit-learn {pyo["sklearn_version"]}, numpy {pyo["numpy_version"]}, scipy {pyo["scipy_version"]}),
+Ergebnis in `docs/gridsearch-pyodide.json` ({pyo["generated"]}).
+
+| | Notebook | Pyodide | ausgelieferte Kurve (`gridsearch.json`, scipy {grid.get("scipy_version", "?")}) |
+|---|---|---|---|
+| bestes k | 77 | **{pyo["best_k"]}** | {grid["best_k"]} |
+| gleichauf an der Spitze (mittlere CV-Genauigkeit) | – | {", ".join(map(str, pyo["tied_best_k"]))} ({pyo["best_mean_cv_accuracy"]:.5f}) | {grid["best_k"]} ({max(grid["mean_cv_accuracy"]):.5f}) |
+| CV-Genauigkeit bei k = 77 | – | {cv[77]:.5f} | {dict(zip(grid["k"], grid["mean_cv_accuracy"]))[77]:.5f} |
+| Testgenauigkeit des besten Modells | 0.9867 | {pyo["test_accuracy_best"]:.4f} | {grid["test_accuracy_best"]:.4f} |
+
+Die Testgenauigkeit in der Pyodide-Spalte gehört zu k = {pyo["best_k"]}; mit k = 77 liefert Pyodide 0,9867 wie das
+Notebook (im Lab live nachprüfbar). Größte Abweichung der beiden Kurven: {max(abs(a - b) for a, b in zip(pyo["mean_cv_accuracy"], grid["mean_cv_accuracy"])):.4f}.
+Das Lab zeigt die ausgelieferte Kurve und beschriftet sie mit ihrer Herkunft und dem Hinweis, dass viele k fast
+gleichauf liegen.
 """
     out = ROOT / "docs" / "ZAHLEN.md"
     out.write_text(text, encoding="utf-8")
