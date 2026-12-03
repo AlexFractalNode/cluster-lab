@@ -133,10 +133,14 @@ def test_unsupervised_confusion_total():
     assert sum(map(sum, out["confusion"])) == 1797
 
 
-def test_unsupervised_main_confusion_is_one_and_eight():
-    conf = call(op="unsupervised", k=10)["confusion"]
-    # rows = true digit, columns = assigned digit: many true 1s end up as 8
-    assert conf[1][8] + conf[8][1] > 50
+def test_unsupervised_confusions():
+    out = call(op="unsupervised", k=10)
+    conf = out["confusion"]
+    # rows = true digit, columns = assigned digit. No cluster gets the digit 9, so the
+    # largest confusion is 9 -> 3 (144 images); 1 -> 8 (99) is the second largest.
+    assert 9 not in out["cluster_digit"]
+    assert conf[9][3] == 144
+    assert conf[1][8] == 99
 
 
 def test_unsupervised_more_clusters_help():
