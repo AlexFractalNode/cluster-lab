@@ -3,8 +3,12 @@
 The browser lab shows this curve instead of running 294 fits live. The code
 below is the notebook's code; only the JSON export is added.
 
+The shipped JSON was made with scipy 1.18.1 (one thread): best k = 77 as in the notebook.
+With scipy 1.14.1 (the Pyodide version) six k values tie at the top (69, 75, 77, 79-81) and
+GridSearchCV takes the smallest, 69 - the curve is flat there; see docs/ZAHLEN.md.
+
     uv run --native-tls --python 3.13 --with scikit-learn==1.7.0 --with numpy==2.2.5 \
-        --with scipy python scripts/gridsearch.py
+        --with scipy==1.18.1 python scripts/gridsearch.py
 """
 
 import datetime

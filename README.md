@@ -53,8 +53,8 @@ Tests: `npm run test:py` (Engine, mit denselben Paketversionen wie im Browser) u
 Gittersuche neu berechnen (dauert einige Minuten):
 
 ```bash
-uv run --native-tls --python 3.13 --with scikit-learn==1.7.0 --with numpy==2.2.5 --with scipy python scripts/gridsearch.py
-uv run --native-tls --python 3.13 --with scikit-learn==1.7.0 --with numpy==2.2.5 --with scipy python scripts/reproduce_numbers.py
+uv run --native-tls --python 3.13 --with scikit-learn==1.7.0 --with numpy==2.2.5 --with scipy==1.18.1 python scripts/gridsearch.py
+uv run --native-tls --python 3.13 --with scikit-learn==1.7.0 --with numpy==2.2.5 --with scipy==1.14.1 python scripts/reproduce_numbers.py
 ```
 
 ## Einbetten

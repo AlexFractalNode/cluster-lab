@@ -4,7 +4,7 @@ The lab numbers come from src/py/engine.py (the code the browser runs, which fol
 notebook 07 cells 98-153) and from public/data/gridsearch.json (scripts/gridsearch.py).
 
     uv run --native-tls --python 3.13 --with scikit-learn==1.7.0 --with numpy==2.2.5 \
-        --with scipy python scripts/reproduce_numbers.py
+        --with scipy==1.14.1 python scripts/reproduce_numbers.py
 """
 
 import datetime
@@ -97,11 +97,12 @@ def main() -> None:
 
 Erzeugt am {datetime.date.today().isoformat()} mit `scripts/reproduce_numbers.py`
 (Python {platform.python_version()}, scikit-learn {sklearn.__version__}, numpy {np.__version__},
-scipy {scipy.__version__} – dieselben Versionen wie Pyodide 0.29.5 im Browser, außer scipy:
-Pyodide hat 1.14.1). Das Notebook lief mit scikit-learn 1.5.0.
+scipy {scipy.__version__}, ein Thread; Pyodide 0.29.5 hat scikit-learn 1.7.0, numpy 2.2.5,
+scipy 1.14.1). Das Notebook lief mit Python 3.10 und scikit-learn 1.5.0.
 
 Die Lab-Spalte kommt aus `src/py/engine.py` (genau der Code, der im Browser läuft) und aus
-`public/data/gridsearch.json` (Notebook-Zelle 110 wörtlich, `scripts/gridsearch.py`).
+`public/data/gridsearch.json` (Notebook-Zelle 110 wörtlich, `scripts/gridsearch.py`, erzeugt mit
+scipy 1.18.1 – die beiden Block-1-Zeilen „Bestes k“ und „Testgenauigkeit mit bestem k“; siehe unten).
 
 | Block | Kennzahl | Zelle | Notebook-Ausgabe | scikit-learn 1.7.0 | Abweichung |
 |---|---|---|---|---|---|
@@ -125,8 +126,30 @@ Die Lab-Spalte kommt aus `src/py/engine.py` (genau der Code, der im Browser läu
 
 {"Alle Zahlen stimmen mit den Notebook-Ausgaben überein." if not deviations else "Abweichungen:" + chr(10) + chr(10).join("- " + d for d in deviations)}
 
-Noch nicht in dieser Datei: die Ausführung in Pyodide/WebAssembly selbst. Die Browser-Werte
-werden beim Browser-Check gegen diese Tabelle verglichen (siehe `docs/ARCHITEKTUR.md`).
+## Referenzplattform und Grenzfälle
+
+Referenz für die Zahlen des Labs ist **Pyodide 0.29.5 im Browser** (scikit-learn 1.7.0, numpy 2.2.5,
+scipy 1.14.1, ein Thread). Am 03.12.2026 im Browser gemessen: 96,89 % · 98,00 % · 35,7 % ·
+83,3 % · 91,3 % · 92,9 % · 91,6 % (übertragen 98,6 %) · 74,4 % und k = 77: 98,67 % – alles wie im Notebook.
+Die Tabelle oben ist **CPython unter Windows** mit denselben Versionen; sie stimmt bis auf einen
+Grenzfall mit Pyodide überein.
+
+Die logistische Regression (L-BFGS-B aus scipy) reagiert auf winzige Rechenunterschiede. Liegt ein
+Testbild auf der Kippe, ändert sich eine Genauigkeit um 1/450 = 0,22 Prozentpunkte:
+
+| Fall | Pyodide (Referenz) | CPython Windows, scipy 1.14.1 | andere Umgebung |
+|---|---|---|---|
+| Pipeline k = 77 (Notebook 0,9867) | 0,9867 | 0,9844 | scipy 1.18.1 mit mehreren Threads: wechselnd 0,9844 / 0,9867 |
+| Teilübertragung 20 % (Notebook 0,9156) | 0,9156 | 0,9156 | GitHub-Linux-Runner, scipy unfixiert: 0,9111 |
+| Gittersuche bestes k (Notebook 77) | nicht live (vorberechnet) | **69** – Gleichstand von k = 69, 75, 77, 79, 80, 81 bei 0,96659 | scipy 1.18.1: 77 (0,96733), Test 0,9867 |
+
+Folgen:
+- `public/data/gridsearch.json` ist mit scipy 1.18.1 (ein Thread) erzeugt und zeigt bestes k = 77 wie das
+  Notebook. Mit der Pyodide-scipy entstünde ein Gleichstand, bei dem `GridSearchCV` das kleinste k (69) nimmt.
+  Aussage für die Folie: Die Kurve ist ab etwa k = 60 flach; „das beste k“ ist kein robuster Einzelwert.
+- Tests mit exakten Notebook-Zahlen laufen nur auf den Referenzplattformen (Windows, Pyodide); sonst
+  werden sie mit Begründung übersprungen, und ein Strukturtest prüft dieselbe Aussage.
+- Tests und Skripte rechnen mit `OMP_NUM_THREADS=1` wie Pyodide.
 """
     out = ROOT / "docs" / "ZAHLEN.md"
     out.write_text(text, encoding="utf-8")

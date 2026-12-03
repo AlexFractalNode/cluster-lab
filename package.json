@@ -10,7 +10,7 @@
     "build": "node scripts/fetch-pyodide.mjs && vue-tsc --noEmit && vite build",
     "preview": "vite preview --port 4173 --strictPort",
     "test": "vitest run",
-    "test:py": "uv run --native-tls --python 3.13 --with scikit-learn==1.7.0 --with numpy==2.2.5 --with scipy --with pytest pytest -q tests -p no:warnings"
+    "test:py": "uv run --native-tls --python 3.13 --with scikit-learn==1.7.0 --with numpy==2.2.5 --with scipy==1.14.1 --with pytest pytest -q tests -p no:warnings"
   },
   "dependencies": {
     "pyodide": "0.29.5",

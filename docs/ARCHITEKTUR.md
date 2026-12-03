@@ -92,8 +92,13 @@ passt auf ca. 920 × 440 px, und PageDown/PageUp/Esc gehen per
 - **Labels der Repräsentanten aus den Daten** (`y_train[idx]`); sie sind für diese Clusterung identisch mit Zelle 124.
 - **Ein Thread für Referenzrechnungen.** Pyodide rechnet single-threaded. Natives KMeans mit mehreren
   Threads summiert in anderer Reihenfolge und kann Grenzfälle kippen (k = 77: mal 0,9844, mal 0,9867).
-  Tests (`tests/conftest.py`) und Skripte setzen deshalb `OMP_NUM_THREADS=1`; dann stimmen CPython,
-  Pyodide und Notebook überein.
+  Tests (`tests/conftest.py`) und Skripte setzen deshalb `OMP_NUM_THREADS=1`.
+- **Referenzplattform ist Pyodide.** Die logistische Regression (L-BFGS-B aus scipy) hängt an
+  scipy-Version und BLAS/libm; Grenzfälle kippen um ein Testbild (z. B. k = 77: Pyodide 0,9867,
+  CPython/Windows mit scipy 1.14.1 0,9844). Die Engine-Tests fixieren scipy 1.14.1 wie Pyodide; Tests mit
+  exakten Notebook-Zahlen laufen nur unter Windows und Pyodide und werden anderswo mit Begründung
+  übersprungen, ein Strukturtest prüft dort dieselbe Aussage. Die Gittersuche-JSON stammt aus scipy 1.18.1
+  (bestes k = 77 wie im Notebook); mit scipy 1.14.1 entsteht ein Gleichstand mehrerer k. Details: [ZAHLEN.md](ZAHLEN.md).
 - **Kein Vorwärmen nötig.** Nach dem Start (ca. 10 s inkl. Pyodide) braucht jede Demo-Stufe im Browser
   unter 1,2 s (gemessen am 03.12.2026, Entwicklungsrechner).
 
