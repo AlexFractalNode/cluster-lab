@@ -9,7 +9,11 @@ below is the notebook's code; only the JSON export is added.
 
 import datetime
 import json
+import os
 from pathlib import Path
+
+# Single thread like Pyodide: multi-threaded KMeans can flip borderline results.
+os.environ["OMP_NUM_THREADS"] = "1"
 
 import numpy as np
 import sklearn

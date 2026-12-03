@@ -4,3 +4,4 @@ public/pyodide/
 __pycache__/
 .pytest_cache/
 *.local
+.verify/

@@ -152,3 +152,8 @@ def test_unsupervised_rejects_bad_k():
         out = call(op="unsupervised", k=k)
         assert out["ok"] is False
         assert out["code"] == "bad_param"
+
+
+def test_preprocess_best_k_matches_notebook_test_score():
+    # notebook cell 113: grid_clf.score(X_test, y_test) with k=77
+    assert call(op="preprocess", k=77)["pipeline_accuracy"] == approx(0.9867, abs=0.0005)
